@@ -1,4 +1,45 @@
-# CLAUDE.md — Project Conventions for new-api
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Commands
+
+### Backend (Go)
+
+```bash
+# Build
+go build -o new-api .
+
+# Run (development)
+go run main.go
+
+# Test all
+go test ./...
+
+# Test a single package
+go test ./relay/channel/claude/...
+
+# Test a single file/function
+go test ./service/... -run TestFunctionName -v
+
+# Lint (if golangci-lint is installed)
+golangci-lint run
+```
+
+### Frontend (`web/`)
+
+```bash
+cd web
+bun install          # install deps
+bun run dev          # dev server (proxies API to localhost:3000)
+bun run build        # production build
+bun run lint         # prettier check
+bun run lint:fix     # prettier fix
+bun run eslint       # eslint check
+bun run eslint:fix   # eslint fix
+```
+
+---
 
 ## Overview
 
@@ -36,6 +77,31 @@ pkg/           — Internal packages (cachex, ionet)
 web/           — React frontend
   web/src/i18n/  — Frontend internationalization (i18next, zh/en/fr/ru/ja/vi)
 ```
+
+## Relay Request Lifecycle
+
+Every AI API call flows through:
+
+1. **Router** (`router/relay-router.go`) — maps HTTP path to `RelayMode` constant via `relay/constant/relay_mode.go`
+2. **Handler** (`relay/*_handler.go`) — selects the right handler (chat, image, audio, etc.)
+3. **`RelayInfo`** (`relay/common/relay_info.go`) — carries per-request context (channel, model, token, quota, etc.) through the entire pipeline
+4. **`Adaptor` interface** (`relay/channel/adapter.go`) — each provider implements:
+   - `ConvertOpenAIRequest` / `ConvertClaudeRequest` / `ConvertGeminiRequest` — translate incoming format to provider format
+   - `DoRequest` — sends HTTP request to upstream
+   - `DoResponse` — parses upstream response, returns `usage`
+5. **Adaptor registry** (`relay/relay_adaptor.go`) — maps `constant.ChannelType*` integers to `Adaptor` and `TaskAdaptor` implementations
+6. **Billing** (`relay/common/billing.go`, `relay/helper/price.go`) — pre-charges quota before request, settles delta after
+
+### Adding a New Channel
+
+1. Create `relay/channel/<name>/` implementing `channel.Adaptor`
+2. Add `ChannelType*` constant in `constant/`
+3. Register in `relay/relay_adaptor.go`
+4. Check StreamOptions support (Rule 4)
+
+### Task (Async) vs Relay (Sync)
+
+Async providers (Midjourney, Suno, video gen) use `TaskAdaptor` interface instead. Tasks are submitted, polled, and billed via `relay/relay_task.go` and `relay/channel/task/`.
 
 ## Internationalization (i18n)
 

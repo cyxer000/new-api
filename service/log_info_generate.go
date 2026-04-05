@@ -224,6 +224,38 @@ func GenerateClaudeOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo,
 	return info
 }
 
+// AppendRequestBodyIfEnabled injects the raw request JSON into other["request_body"]
+// when LogRequestBodyEnabled is true. Bodies larger than 32KB are truncated and
+// other["request_body_truncated"] = true is set. Non-JSON bodies are skipped.
+func AppendRequestBodyIfEnabled(c *gin.Context, other map[string]interface{}) {
+	if !common.LogRequestBodyEnabled || c == nil || other == nil {
+		return
+	}
+	bs, err := common.GetBodyStorage(c)
+	if err != nil {
+		return
+	}
+	data, err := bs.Bytes()
+	if err != nil {
+		return
+	}
+
+	const maxBytes = 32 * 1024
+	truncated := len(data) > maxBytes
+	if truncated {
+		data = data[:maxBytes]
+	}
+
+	var parsed interface{}
+	if common.Unmarshal(data, &parsed) != nil {
+		return // non-JSON body, skip
+	}
+	other["request_body"] = parsed
+	if truncated {
+		other["request_body_truncated"] = true
+	}
+}
+
 func GenerateMjOtherInfo(relayInfo *relaycommon.RelayInfo, priceData types.PriceData) map[string]interface{} {
 	other := make(map[string]interface{})
 	other["model_price"] = priceData.ModelPrice

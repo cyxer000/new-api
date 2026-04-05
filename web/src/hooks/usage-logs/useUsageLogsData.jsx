@@ -40,6 +40,7 @@ import {
 import { ITEMS_PER_PAGE } from '../../constants';
 import { useTableCompactMode } from '../common/useTableCompactMode';
 import ParamOverrideEntry from '../../components/table/usage-logs/components/ParamOverrideEntry';
+import RequestBodyEntry from '../../components/table/usage-logs/components/RequestBodyEntry';
 
 export const useLogsData = () => {
   const { t } = useTranslation();
@@ -184,6 +185,8 @@ export const useLogsData = () => {
     useState(null);
   const [showParamOverrideModal, setShowParamOverrideModal] = useState(false);
   const [paramOverrideTarget, setParamOverrideTarget] = useState(null);
+  const [showRequestBodyModal, setShowRequestBodyModal] = useState(false);
+  const [requestBodyTarget, setRequestBodyTarget] = useState(null);
 
   // Initialize default column visibility
   const initDefaultColumns = () => {
@@ -360,6 +363,16 @@ export const useLogsData = () => {
       requestPath: other?.request_path || '',
     });
     setShowParamOverrideModal(true);
+  };
+
+  const openRequestBodyModal = (log, other) => {
+    setRequestBodyTarget({
+      requestBody: other?.request_body,
+      truncated: other?.request_body_truncated ?? false,
+      modelName: log?.model_name || '',
+      requestId: log?.request_id || '',
+    });
+    setShowRequestBodyModal(true);
   };
 
   // Format logs data
@@ -616,6 +629,21 @@ export const useLogsData = () => {
           ),
         });
       }
+      if (isAdminUser && other?.request_body != null) {
+        expandDataLocal.push({
+          key: t('请求 Body'),
+          value: (
+            <RequestBodyEntry
+              truncated={other.request_body_truncated}
+              t={t}
+              onOpen={(e) => {
+                e.stopPropagation();
+                openRequestBodyModal(logs[i], other);
+              }}
+            />
+          ),
+        });
+      }
       if (other?.billing_source === 'subscription') {
         const planId = other?.subscription_plan_id;
         const planTitle = other?.subscription_plan_title || '';
@@ -846,6 +874,10 @@ export const useLogsData = () => {
     showParamOverrideModal,
     setShowParamOverrideModal,
     paramOverrideTarget,
+    showRequestBodyModal,
+    setShowRequestBodyModal,
+    requestBodyTarget,
+    openRequestBodyModal,
 
     // Functions
     loadLogs,
